@@ -133,6 +133,16 @@ namespace RobotActionGame
 
             bool hasMoveInput = _currentCommand.MoveDirection.magnitude > _config.MoveInputDeadzone;
 
+            // 後退しているかを判定する
+            if(!_isMovementLocked && hasMoveInput)
+            {
+                IsMovingBackward = EvaluateIsBackward(_currentCommand.MoveDirection, _currentCommand.ReferenceForward);
+            }
+            else
+            {
+                IsMovingBackward = false;
+            }
+
             // 接地しており、現在の水平方向速度が閾値以下なら
             if (IsGrounded && CurrentHorizontalSpeed <= _config.StationarySpeedThreshold)
             {
@@ -194,13 +204,20 @@ namespace RobotActionGame
             Vector3 nextHorizontalVel;
 
             _rb.linearDamping = 0f;
+            _rb.useGravity = true;
+
+            // 正面の方向を決定
+            Vector3 facingDir = IsMovingBackward ? -_currentCommand.MoveDirection : _currentCommand.MoveDirection;
 
             switch (CurrentState)
             {
                 // 歩行
                 case MechaMoveState.Walk:
                     // 移動
-                    targetVel = _currentCommand.MoveDirection * _config.WalkMaxSpeed;
+                    float walkSpeed = IsMovingBackward ? 
+                        _config.WalkMaxSpeed * _config.WalkBackwardSpeedMultiplier : 
+                        _config.WalkMaxSpeed;   // 後退中と前進中で速度を分ける
+                    targetVel = _currentCommand.MoveDirection * walkSpeed;
                     nextHorizontalVel = Vector3.MoveTowards(horizontalVel, targetVel, _config.WalkAcceleration * fixedDeltaTime);
 
                     _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
@@ -208,13 +225,16 @@ namespace RobotActionGame
                     // 旋回
                     if(_currentCommand.MoveDirection.sqrMagnitude > 0.0001f)
                     {
-                        RotateTowardsDirection(_currentCommand.MoveDirection, _config.WalkTurnSpeed, fixedDeltaTime);
+                        RotateTowardsDirection(facingDir, _config.WalkTurnSpeed, fixedDeltaTime);
                     }
 
                     break;
                 // ダッシュ
                 case MechaMoveState.Dash:
-                    targetVel = _currentCommand.MoveDirection * _config.DashMaxSpeed;
+                    float dashSpeed = IsMovingBackward ? 
+                        _config.DashMaxSpeed * _config.DashBackwardSpeedMultiplier : 
+                        _config.DashMaxSpeed;
+                    targetVel = _currentCommand.MoveDirection * dashSpeed;
                     nextHorizontalVel = Vector3.MoveTowards(horizontalVel, targetVel, _config.DashAcceleration * fixedDeltaTime);
 
                     _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
@@ -222,7 +242,7 @@ namespace RobotActionGame
                     // 大回りの旋回
                     if (_currentCommand.MoveDirection.sqrMagnitude > 0.0001f)
                     {
-                        CalculateDashTurnSpeed(fixedDeltaTime);
+                        ApplyDashRotation(facingDir, fixedDeltaTime);
                     }
 
                     break;
@@ -234,14 +254,14 @@ namespace RobotActionGame
                     // 旋回
                     if (_currentCommand.MoveDirection.sqrMagnitude > 0.0001f && !_isMovementLocked)
                     {
-                        CalculateDashTurnSpeed(fixedDeltaTime);
+                        ApplyDashRotation(facingDir, fixedDeltaTime);
                     }
 
                     break;
                 // 待機
                 case MechaMoveState.Idle:
                     nextHorizontalVel = Vector3.MoveTowards(horizontalVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
-                    _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
+                    _rb.linearVelocity = Vector3.MoveTowards(currentVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
 
                     break;
                 // 空中
@@ -249,6 +269,26 @@ namespace RobotActionGame
 
                     break;
             }
+        }
+
+        private bool EvaluateIsBackward(Vector3 moveDir, Vector3 referenceForward)
+        {
+            // 引数のうち、どちらかが長さほぼ0ならfalse
+            if(moveDir.magnitude < 0.001f || referenceForward.magnitude < 0.001f)
+            {
+                return false;
+            }
+
+            // 2つの引数のなす角が一定以上なら後退していると判定
+            if(Vector3.Angle(referenceForward, moveDir) >= _config.BackwardAngleThreshold)
+            {
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+
         }
 
         /// <summary>
@@ -269,7 +309,7 @@ namespace RobotActionGame
         /// ダッシュ中の旋回計算を共通化したプライベートメソッド
         /// </summary>
         /// <param name="dt"></param>
-        private void CalculateDashTurnSpeed(float dt)
+        private void ApplyDashRotation(Vector3 dir, float dt)
         {
             float speedRatio = 0.0f;
             if (_config.DashMaxSpeed > 0f)
@@ -278,7 +318,7 @@ namespace RobotActionGame
             }
             float turnSpeed = Mathf.Lerp(_config.DashLowSpeedTurnSpeed, _config.DashHighSpeedTurnSpeed, speedRatio);    // 現在の旋回速度
 
-            RotateTowardsDirection(_currentCommand.MoveDirection, turnSpeed, dt);
+            RotateTowardsDirection(dir, turnSpeed, dt);
         }
 
     }
