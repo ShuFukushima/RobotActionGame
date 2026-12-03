@@ -675,6 +675,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RobotActionGame.PlayerMechaInput
   _cameraTransform: {fileID: 0}
+--- !u!114 &1347706738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1347706736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cb802ed0d95be14790ec7581b70f43f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RobotActionGame.MechaLocomotion
+  _config: {fileID: 11400000, guid: b60ec72b8c26bc2488a5227dcf93cade, type: 2}
+  _groundCheckOrigin: {fileID: 0}
 --- !u!1001 &5646040353150371637
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -734,6 +748,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6251028674092456861, guid: 8229b634a4ce6bd498efe55b92072e93, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1347706737}
+    - targetCorrespondingSourceObject: {fileID: 6251028674092456861, guid: 8229b634a4ce6bd498efe55b92072e93, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1347706738}
   m_SourcePrefab: {fileID: 100100000, guid: 8229b634a4ce6bd498efe55b92072e93, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
