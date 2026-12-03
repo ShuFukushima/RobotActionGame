@@ -114,6 +114,7 @@ namespace RobotActionGame
             // 接地した瞬間だけ呼び出す
             if(!_wasGrounded && IsGrounded)
             {
+                // 登録されているメソッドを呼び出す
                 OnLanded?.Invoke();
             }
 
@@ -122,17 +123,18 @@ namespace RobotActionGame
         }
 
         /// <summary>
-        /// 3つの状態を切り替え
+        /// 状態を切り替え
         /// </summary>
         private void UpdateStateTransition()
         {
             Vector3 horizontalVel = _rb.linearVelocity;
             horizontalVel.y = 0f;
-
             CurrentHorizontalSpeed = horizontalVel.magnitude;
 
+            bool hasMoveInput = _currentCommand.MoveDirection.magnitude > _config.MoveInputDeadzone;
+
             // 接地しており、現在の水平方向速度が閾値以下なら
-            if(IsGrounded && CurrentHorizontalSpeed <= _config.StationarySpeedThreshold)
+            if (IsGrounded && CurrentHorizontalSpeed <= _config.StationarySpeedThreshold)
             {
                 // 静止している
                 IsStationary = true;
@@ -144,16 +146,29 @@ namespace RobotActionGame
 
             // 現在の状態を判定
             MechaMoveState nextState;
-            if(!IsGrounded)
+            if(!IsGrounded) 
             {
+                // 地面についていなければ空中
                 nextState = MechaMoveState.Airborne;
             }
-            else if(!_isMovementLocked && _currentCommand.MoveDirection.magnitude > _config.MoveInputDeadzone)
+            else if(!_isMovementLocked && hasMoveInput && _currentCommand.IsDashHeld)
             {
+                // 移動がロックされておらず、移動入力されており、ダッシュ入力があればダッシュ
+                nextState = MechaMoveState.Dash;
+            }
+            else if(CurrentHorizontalSpeed > _config.WalkMaxSpeed)
+            {
+                // 現在の水平方向の速度が歩行最高速よりも速ければ減速中
+                nextState = MechaMoveState.DashDecel;
+            }
+            else if(!_isMovementLocked && hasMoveInput)
+            {
+                // 移動がロックされておらず、移動入力の大きさが移動していないと判定される範囲より大きければ歩行
                 nextState = MechaMoveState.Walk;
             }
             else
             {
+                // 上記すべてに当てはまらなければ待機
                 nextState = MechaMoveState.Idle;
             }
 
@@ -175,33 +190,96 @@ namespace RobotActionGame
             Vector3 currentVel = _rb.linearVelocity;
             Vector3 horizontalVel = new Vector3(currentVel.x, 0f, currentVel.z);
 
+            Vector3 targetVel;
+            Vector3 nextHorizontalVel;
+
+            _rb.linearDamping = 0f;
+
             switch (CurrentState)
             {
+                // 歩行
                 case MechaMoveState.Walk:
                     // 移動
-                    Vector3 targetVel = _currentCommand.MoveDirection * _config.WalkMaxSpeed;
-                    Vector3 nextHorizontalVel = Vector3.MoveTowards(horizontalVel, targetVel, _config.WalkAcceleration * fixedDeltaTime);
+                    targetVel = _currentCommand.MoveDirection * _config.WalkMaxSpeed;
+                    nextHorizontalVel = Vector3.MoveTowards(horizontalVel, targetVel, _config.WalkAcceleration * fixedDeltaTime);
 
                     _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
 
-                    // 回転
+                    // 旋回
                     if(_currentCommand.MoveDirection.sqrMagnitude > 0.0001f)
                     {
-                        Quaternion targetRot = Quaternion.LookRotation(_currentCommand.MoveDirection, Vector3.up);
-                        Quaternion nextRot = Quaternion.RotateTowards(_rb.rotation, targetRot, _config.WalkTurnSpeed * fixedDeltaTime);
-
-                        _rb.MoveRotation(nextRot);
+                        RotateTowardsDirection(_currentCommand.MoveDirection, _config.WalkTurnSpeed, fixedDeltaTime);
                     }
-                    break;
-                case MechaMoveState.Idle:
-                    Vector3 deltaStopVel = Vector3.MoveTowards(horizontalVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
-                    _rb.linearVelocity = new Vector3(deltaStopVel.x, currentVel.y, deltaStopVel.z);
 
                     break;
+                // ダッシュ
+                case MechaMoveState.Dash:
+                    targetVel = _currentCommand.MoveDirection * _config.DashMaxSpeed;
+                    nextHorizontalVel = Vector3.MoveTowards(horizontalVel, targetVel, _config.DashAcceleration * fixedDeltaTime);
+
+                    _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
+
+                    // 大回りの旋回
+                    if (_currentCommand.MoveDirection.sqrMagnitude > 0.0001f)
+                    {
+                        CalculateDashTurnSpeed(fixedDeltaTime);
+                    }
+
+                    break;
+                // 減速
+                case MechaMoveState.DashDecel:
+                    // 速度は物理の慣性に任せる
+                    _rb.linearDamping = _config.DashSlideLinearDamping;
+
+                    // 旋回
+                    if (_currentCommand.MoveDirection.sqrMagnitude > 0.0001f && !_isMovementLocked)
+                    {
+                        CalculateDashTurnSpeed(fixedDeltaTime);
+                    }
+
+                    break;
+                // 待機
+                case MechaMoveState.Idle:
+                    nextHorizontalVel = Vector3.MoveTowards(horizontalVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
+                    _rb.linearVelocity = new Vector3(nextHorizontalVel.x, currentVel.y, nextHorizontalVel.z);
+
+                    break;
+                // 空中
                 case MechaMoveState.Airborne:
 
                     break;
             }
         }
+
+        /// <summary>
+        /// 旋回する際の計算と適用を行うプライベートメソッド
+        /// </summary>
+        /// <param name="dir"></param>
+        /// <param name="turnSpeed"></param>
+        /// <param name="dt"></param>
+        private void RotateTowardsDirection(Vector3 dir, float turnSpeed, float dt)
+        {
+            Quaternion targetRot = Quaternion.LookRotation(dir, Vector3.up);
+            Quaternion nextRot = Quaternion.RotateTowards(_rb.rotation, targetRot, turnSpeed * dt);
+
+            _rb.MoveRotation(nextRot);
+        }
+
+        /// <summary>
+        /// ダッシュ中の旋回計算を共通化したプライベートメソッド
+        /// </summary>
+        /// <param name="dt"></param>
+        private void CalculateDashTurnSpeed(float dt)
+        {
+            float speedRatio = 0.0f;
+            if (_config.DashMaxSpeed > 0f)
+            {
+                speedRatio = Mathf.Clamp01(CurrentHorizontalSpeed / _config.DashMaxSpeed);                              // 速度割合
+            }
+            float turnSpeed = Mathf.Lerp(_config.DashLowSpeedTurnSpeed, _config.DashHighSpeedTurnSpeed, speedRatio);    // 現在の旋回速度
+
+            RotateTowardsDirection(_currentCommand.MoveDirection, turnSpeed, dt);
+        }
+
     }
 }

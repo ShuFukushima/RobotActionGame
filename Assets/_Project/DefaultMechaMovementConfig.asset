@@ -19,10 +19,10 @@ MonoBehaviour:
   walkStopDeceleration: 15
   dashMaxSpeed: 36.1
   dashBackwardSpeedMultiplier: 0.85
-  dashAcceleration: 1.5
-  dashSlideLinearDamping: 0.1
-  dashLowSpeedTurnSpeed: 75
-  dashHighSpeedTurnSpeed: 50
+  dashAcceleration: 18
+  dashSlideLinearDamping: 1.2
+  dashLowSpeedTurnSpeed: 120
+  dashHighSpeedTurnSpeed: 45
   moveInputDeadzone: 0.1
   backwardAngleThreshold: 120
   stationarySpeedThreshold: 0.1
