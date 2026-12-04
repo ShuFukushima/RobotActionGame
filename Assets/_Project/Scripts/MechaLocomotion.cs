@@ -13,6 +13,7 @@ namespace RobotActionGame
         [SerializeField] private MechaMovementConfig _config;
         [Tooltip("足元の接地判定の起点（未指定時は自身の Transform を使用）")]
         [SerializeField] private Transform _groundCheckOrigin;
+
         private Rigidbody _rb;
         /// <summary>操縦側（プレイヤー／AI）から受け取った最新の移動命令</summary>
         private MechaMoveCommand _currentCommand;
@@ -22,6 +23,18 @@ namespace RobotActionGame
         private Vector3 _groundNormal = Vector3.up;
         /// <summary>直前の物理フレームで接地していたか（着地瞬間の検知用）</summary>
         private bool _wasGrounded;
+
+        // ターンピック関連のプライベート変数
+        /// <summary>ターンピックの予約フラグ</summary>
+        private bool _hasPendingQuickTurn;
+        /// <summary>ターンピックの予約された目標方向</summary>
+        private Vector3 _pendingQuickTurnDir;
+        /// <summary>ターンピック実行中が Turn か Brake か</summary>
+        private QuickTurnType _activeQuickTurnType;
+        /// <summary>急旋回の目標向き</summary>
+        private Vector3 _quickTurnTargetDir;
+        /// <summary>ターンピック操作ロックの残り秒数</summary>
+        private float _quickTurnTimer;
 
 
         // インターフェースのプロパティ
@@ -49,7 +62,9 @@ namespace RobotActionGame
         /// <inheritdoc /> 
         public void RequestQuickTurn(Vector3 desiredDirection)
         {
-
+            // ターンピックの予約を記録する
+            _hasPendingQuickTurn = true;            // ターンピックの予約フラグを真に
+            _pendingQuickTurnDir = desiredDirection;// 予約方向を引数から受け取る
         }
 
         /// <inheritdoc />
@@ -77,6 +92,8 @@ namespace RobotActionGame
         {
             if (_config == null) return;  
             UpdateGroundCheck();
+            UpdateTimers(Time.fixedDeltaTime);
+            ProcessPendingQuickTurn();
             UpdateStateTransition();
             ApplyMovementAndRotation(Time.fixedDeltaTime);
         }
@@ -161,6 +178,10 @@ namespace RobotActionGame
                 // 地面についていなければ空中
                 nextState = MechaMoveState.Airborne;
             }
+            else if (CurrentState == MechaMoveState.QuickTurn && _quickTurnTimer > 0f)
+            {
+                nextState = MechaMoveState.QuickTurn; 
+            }
             else if(!_isMovementLocked && hasMoveInput && _currentCommand.IsDashHeld)
             {
                 // 移動がロックされておらず、移動入力されており、ダッシュ入力があればダッシュ
@@ -188,6 +209,11 @@ namespace RobotActionGame
                 MechaMoveState prevState = CurrentState;
                 CurrentState = nextState;
                 OnStateChanged?.Invoke(prevState, CurrentState);
+
+                if (prevState == MechaMoveState.QuickTurn) 
+                {
+                    QuickTurnCooldownRemaining = _config.QuickTurnCooldown; 
+                }
             }
         }
 
@@ -258,10 +284,28 @@ namespace RobotActionGame
                     }
 
                     break;
+                // ターンピック
+                case MechaMoveState.QuickTurn:
+                    if(_activeQuickTurnType == QuickTurnType.Turn)
+                    {
+                        if(_quickTurnTargetDir.sqrMagnitude > 0.0001f)
+                        {
+                            float quickTurnSpeed = 180f / Mathf.Max(0.05f, _config.QuickTurnDuration) * 1.5f;
+                            RotateTowardsDirection(_quickTurnTargetDir, quickTurnSpeed, fixedDeltaTime);
+                        }
+
+                    }
+                    else
+                    {
+                        _rb.linearVelocity = Vector3.MoveTowards(currentVel, Vector3.zero, _config.QuickBrakeDeceleration * fixedDeltaTime);
+                        _rb.useGravity = false;
+                    }
+
+                    break;
                 // 待機
                 case MechaMoveState.Idle:
-                    nextHorizontalVel = Vector3.MoveTowards(horizontalVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
                     _rb.linearVelocity = Vector3.MoveTowards(currentVel, Vector3.zero, _config.WalkStopDeceleration * fixedDeltaTime);
+                    _rb.useGravity = false;
 
                     break;
                 // 空中
@@ -271,6 +315,12 @@ namespace RobotActionGame
             }
         }
 
+        /// <summary>
+        /// 後退しているかどうかを判定するためのメソッド
+        /// </summary>
+        /// <param name="moveDir"></param>
+        /// <param name="referenceForward"></param>
+        /// <returns></returns>
         private bool EvaluateIsBackward(Vector3 moveDir, Vector3 referenceForward)
         {
             // 引数のうち、どちらかが長さほぼ0ならfalse
@@ -289,6 +339,89 @@ namespace RobotActionGame
                 return false;
             }
 
+        }
+
+        /// <summary>
+        /// ターンピック時の操作ロック時間更新用メソッド
+        /// </summary>
+        /// <param name="dt"></param>
+        private void UpdateTimers(float dt)
+        {
+            // 現在のステートで操作ロック時間を更新する
+            if(CurrentState == MechaMoveState.QuickTurn)
+            {
+                _quickTurnTimer -= dt;
+            }
+            else
+            {
+                QuickTurnCooldownRemaining = Mathf.Max(0f, QuickTurnCooldownRemaining - dt);
+            }
+        }
+
+        private void ProcessPendingQuickTurn()
+        {
+            if (!_hasPendingQuickTurn)
+                return;
+
+            _hasPendingQuickTurn = false;
+
+            if (!IsGrounded || CurrentState == MechaMoveState.QuickTurn || QuickTurnCooldownRemaining > 0f || _isMovementLocked)
+                return;
+
+            Vector3 currentVel = _rb.linearVelocity;
+            float currentSpeed = new Vector3(currentVel.x, 0f, currentVel.z).magnitude;
+
+            Vector3 bodyForward = transform.forward;
+            bodyForward.y = 0f;
+            bodyForward.Normalize();
+
+            if (_pendingQuickTurnDir.magnitude > _config.MoveInputDeadzone)
+            {
+                Vector3 moveDir = _pendingQuickTurnDir.normalized;                                      // 進みたい方向
+                bool isBackward = EvaluateIsBackward(moveDir, _currentCommand.ReferenceForward);        // 現在後退中かどうかを判定
+                Vector3 targetFacing = isBackward ? -moveDir : moveDir;                                 // 後ろ入力なら反転せずに向きを維持
+                bool needsTurn = Vector3.Angle(targetFacing, bodyForward) >= _config.QuickTurnMinAngle; // 体を回す必要があるか
+                bool needsReverse = (currentSpeed >= _config.QuickBrakeMinSpeed) &&
+                    Vector3.Angle(moveDir, new Vector3(currentVel.x, 0f, currentVel.z)) >= _config.QuickTurnMinAngle;// 前進中に後ろへ切り返すなど、進行方向を大きく変える必要があるか
+
+                if (needsTurn || needsReverse)
+                {
+                    _activeQuickTurnType = QuickTurnType.Turn;
+                    _quickTurnTargetDir = targetFacing;
+                    Vector3 slopeDir = Vector3.ProjectOnPlane(moveDir, _groundNormal).normalized;
+
+                    _rb.linearVelocity = slopeDir * (currentSpeed * _config.QuickTurnSpeedCarryRatio);
+                }
+                else if(currentSpeed >= _config.QuickBrakeMinSpeed)
+                {
+                    _activeQuickTurnType = QuickTurnType.Brake;
+
+                    _quickTurnTargetDir = bodyForward;
+                }
+                else
+                {
+                    return;
+                }
+                
+            }
+            else
+            {
+                if (currentSpeed >= _config.QuickBrakeMinSpeed)
+                {
+                    _activeQuickTurnType = QuickTurnType.Brake;
+                    _quickTurnTargetDir = bodyForward;
+                }
+                else
+                {
+                    return;
+                }
+            }
+
+            _quickTurnTimer = _config.QuickTurnDuration;
+            MechaMoveState prevState = CurrentState;
+            CurrentState = MechaMoveState.QuickTurn;
+            OnStateChanged?.Invoke(prevState, CurrentState);
+            OnQuickTurnStarted?.Invoke(_activeQuickTurnType, _quickTurnTargetDir);
         }
 
         /// <summary>
