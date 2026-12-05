@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 29df346f9ebfe704e8cee75b684d1ff3, type: 3}
   m_Name: TestMechaData
   m_EditorClassIdentifier: Assembly-CSharp::RobotActionGame.MechaData
-  _mass: 10000
-  _walkPower: 100
-  _walkDragForce: 0.9
+  _mass: 20
+  _walkForce: 200
+  _walkDrag: 40
   _walkRotateSpeed: 180
