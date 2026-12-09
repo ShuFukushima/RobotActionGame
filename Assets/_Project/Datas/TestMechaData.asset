@@ -16,7 +16,7 @@ MonoBehaviour:
   _walkForce: 200
   _walkDrag: 40
   _walkRotateSpeed: 90
-  _groundCheckDistance: 1
+  _groundCheckDistance: 0.2
   _groundCheckRadius: 1
   _groundLayer:
     serializedVersion: 2

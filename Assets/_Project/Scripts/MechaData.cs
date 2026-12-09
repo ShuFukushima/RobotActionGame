@@ -15,8 +15,8 @@ namespace RobotActionGame
         [Tooltip("歩行時の旋回速度（deg/s）")]
         [SerializeField] private float _walkRotateSpeed = 180f;
         [Header("地面との当たり判定")]
-        [Tooltip("SphereCast の距離（m）")]
-        [SerializeField] private float _groundCheckDistance = 1f;
+        [Tooltip("SphereCast の足裏から下への余裕（m）")]
+        [SerializeField] private float _groundCheckDistance = 0.2f;
         [Tooltip("SphereCast の半径（m）")]
         [SerializeField] private float _groundCheckRadius = 1f;
         [Tooltip("地面レイヤー")]
@@ -36,7 +36,7 @@ namespace RobotActionGame
         public LayerMask GroundLayer => _groundLayer;
         /// <summary>最大登坂角度（deg）</summary>
         public float MaxClimbAngle => _maxClimbAngle;
-        /// <summary>SphereCast の距離（m）</summary>
+        /// <summary>SphereCast の足裏から下への余裕</summary>
         public float GroundCheckDistance => _groundCheckDistance;
         /// <summary>SphereCast の半径（m）</summary>
         public float GroundCheckRadius => _groundCheckRadius;
