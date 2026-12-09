@@ -2,12 +2,23 @@ using UnityEngine;
 
 namespace RobotActionGame
 {
+    /// <summary>
+    /// PAの物理的な挙動を反映させるクラス
+    /// </summary>
     public class MechaMovement : MonoBehaviour
     {
         [Header("参照")]
         [Tooltip("PAの設定データ")]
         [SerializeField] private MechaData _mechaData;
-
+        public enum MoveState
+        {
+            Idle,
+            Walk,
+            Dash,
+            DashDecel,
+            QuickTurn,
+            Airborne
+        }
         private Rigidbody _rb;
         // 毎フレーム保持する情報
         /// <summary>移動したい方向</summary>
@@ -46,6 +57,15 @@ namespace RobotActionGame
         }
 
         /// <summary>
+        /// 入力情報を受け取るためのメソッド
+        /// </summary>
+        public void SetInputInfo(Vector3 moveDir, Vector3 cameraForward)
+        {
+            _moveDir = moveDir;
+            _cameraForward = cameraForward;
+        }
+
+        /// <summary>
         /// 回転をまとめたメソッド
         /// </summary>
         private void Rotate()
@@ -65,12 +85,15 @@ namespace RobotActionGame
         }
 
         /// <summary>
-        /// 入力情報を受け取るためのメソッド
+        /// 地面に接地しているかどうかの判定処理をまとめるメソッド
         /// </summary>
-        public void SetInputInfo(Vector3 moveDir, Vector3 cameraForward)
+        private void GroundCheck()
         {
-            _moveDir = moveDir;
-            _cameraForward = cameraForward;
+            // 毎フレームSphereCast を発生させる
+
+            // SphereCast の情報から、接地しているかどうかを判定する
+
+            // 接地情報に合わせてState を更新
         }
     }
 }

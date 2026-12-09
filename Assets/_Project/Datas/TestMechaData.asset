@@ -15,4 +15,10 @@ MonoBehaviour:
   _mass: 20
   _walkForce: 200
   _walkDrag: 40
-  _walkRotateSpeed: 180
+  _walkRotateSpeed: 90
+  _groundCheckDistance: 1
+  _groundCheckRadius: 1
+  _groundLayer:
+    serializedVersion: 2
+    m_Bits: 8
+  _maxClimbAngle: 35
