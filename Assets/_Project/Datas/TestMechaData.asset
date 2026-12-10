@@ -14,8 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RobotActionGame.MechaData
   _mass: 20
   _walkForce: 200
+  _dashForce: 400
   _walkDrag: 40
+  _dashDrag: 25
   _walkRotateSpeed: 90
+  _dashRotateSpeed: 45
+  _walkThreshold: 5.5
+  _idleThreshold: 0.1
   _groundCheckDistance: 0.2
   _groundCheckRadius: 1
   _groundLayer:

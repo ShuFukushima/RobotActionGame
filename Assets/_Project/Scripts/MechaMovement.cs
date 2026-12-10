@@ -28,7 +28,7 @@ namespace RobotActionGame
         /// <summary>接地しているかどうか</summary>
         private bool _isGrounded = false;
         /// <summary>ダッシュ押下状態</summary>
-        private bool _isDashed;
+        private bool _isDashPressed;
         /// <summary>現在のステート</summary>
         private MoveState _moveState = MoveState.Idle;
         /// <summary>接地面の法線ベクトル</summary>
@@ -49,13 +49,35 @@ namespace RobotActionGame
             {
                 // 空中にいる場合
                 case MoveState.Airborne:
+                    Debug.Log("空中");
                     _rb.useGravity = true;  // 重力を加える（下に落ちる）
+                    break;
+                // ローラーダッシュ中の場合
+                case MoveState.Dash:
+                    Debug.Log("ローラーダッシュ");
+                    _rb.useGravity = false;                         // 重力を無効にする（坂でずり落ちない）
+                    Move(_mechaData.DashForce, _mechaData.DashDrag);// 移動
+                    DashRotate();                                   // 回転
+                    break;
+                // 歩行中の場合
+                case MoveState.Walk:
+                    Debug.Log("歩行");
+                    _rb.useGravity = false; // 重力を無効にする（坂でずり落ちない）
+                    Move(_mechaData.WalkForce, _mechaData.WalkDrag);     // 移動
+                    Rotate(_mechaData.WalkRotateSpeed);   // 回転
+                    break;
+                // 滑走減速中の場合
+                case MoveState.DashDecel:
+                    Debug.Log("滑走減速");
+                    _rb.useGravity = false;         // 重力を無効にする（坂でずり落ちない）
+                    Move(0f, _mechaData.WalkDrag);  // 移動
+                    DashRotate();              // 旋回
                     break;
                 // 待機状態の場合
                 case MoveState.Idle:
+                    Debug.Log("待機");
                     _rb.useGravity = false; // 重力を無効にする（坂でずり落ちない）
-                    Move();     // 移動
-                    Rotate();   // 回転
+                    Move(0f, _mechaData.WalkDrag);     // 移動
                     break;
             }
 
@@ -64,31 +86,32 @@ namespace RobotActionGame
         /// <summary>
         /// 入力情報を受け取るためのメソッド
         /// </summary>
-        public void SetInputInfo(Vector3 moveDir, Vector3 cameraForward)
+        public void SetInputInfo(Vector3 moveDir, Vector3 cameraForward, bool isDashed)
         {
             _moveDir = moveDir;
             _cameraForward = cameraForward;
+            _isDashPressed = isDashed;
         }
 
         /// <summary>
         /// 移動をまとめたメソッド
         /// </summary>
-        private void Move()
+        private void Move(float moveForce, float drag)
         {
             // 物理的な力を適用する
             Vector3 walkDir = Vector3.ProjectOnPlane(transform.forward, _groundNormal).normalized;  // 接地面の向きに沿った方向を作成する
-            float walkForce = _moveDir.magnitude * _mechaData.WalkForce;                            // 力の大きさを求める
+            float walkForce = _moveDir.magnitude * moveForce;                            // 力の大きさを求める
             _rb.AddForce(walkDir * walkForce);                                                      // 現在の機体の向きに対して入力された力を加える
             // 抵抗を加える
             Vector3 currentVelocity = _rb.linearVelocity;   // 現在の速度を取り出す
             Vector3 dragVel = -currentVelocity;             // 現在の速度の反対を求める
-            _rb.AddForce(dragVel * _mechaData.WalkDrag);    // 抵抗をかけて適用
+            _rb.AddForce(dragVel * drag);                   // 抵抗をかけて適用
         }
 
         /// <summary>
         /// 回転をまとめたメソッド
         /// </summary>
-        private void Rotate()
+        private void Rotate(float rotSpeed)
         {
             // 下半身の向きを制御する
             if (_moveDir.magnitude < 0.0001f)
@@ -100,8 +123,27 @@ namespace RobotActionGame
             Quaternion deltaRot = Quaternion.RotateTowards(
                     _rb.rotation,
                     targetRot,
-                    _mechaData.WalkRotateSpeed * Time.fixedDeltaTime);  // 現在の回転から少しずつ近づける回転を作成する
+                    rotSpeed * Time.fixedDeltaTime);  // 現在の回転から少しずつ近づける回転を作成する
             _rb.MoveRotation(deltaRot);                                 // 回転を反映する
+        }
+
+        /// <summary>
+        /// ローラーダッシュで速度が変化する場合の回転をまとめたメソッド
+        /// </summary>
+        private void DashRotate()
+        {
+            // 現在の速度から、歩行～ローラーダッシュの間で旋回速度を滑らかに変化させる
+            // 必要な変数を定義
+            float maxSpeed = _mechaData.DashForce / _mechaData.DashDrag;
+            float minSpeed = _mechaData.WalkThreshold;
+            float currentSpeed = _rb.linearVelocity.magnitude;
+            float maxRotSpeed = _mechaData.WalkRotateSpeed;
+            float minRotSpeed = _mechaData.DashRotateSpeed;
+            // 速度から旋回速度を計算する
+            float t = Mathf.InverseLerp(minSpeed, maxSpeed, currentSpeed);
+            float rotSpeed = Mathf.Lerp(maxRotSpeed, minRotSpeed, t);
+            // Rotateを呼び出す
+            Rotate(rotSpeed);
         }
 
         /// <summary>
@@ -117,6 +159,9 @@ namespace RobotActionGame
             float distance = _mechaData.GroundCheckDistance + 0.2f;                                         // SphereCastの最大判定距離
             LayerMask layerMask = _mechaData.GroundLayer;                                                   // 対象レイヤー
 
+            // 接地関連情報の初期化
+            _isGrounded = false;            // 接地判定を偽に
+            _groundNormal = Vector3.up;     // 接地面の法線方向を初期化
             // SphereCast の接触情報から、接地しているかどうかを判定する
             if (Physics.SphereCast(origin, radius, direction, out hit, distance, layerMask))
             {
@@ -126,11 +171,6 @@ namespace RobotActionGame
                     _groundNormal = hit.normal;     // 接地面の法線方向を更新
                 }   // 接触しており、かつ、急斜面でないなら接地している
             }       
-            else
-            {
-                _isGrounded = false;            // 接地判定を偽に
-                _groundNormal = Vector3.up;     // 接地面の法線方向を初期化
-            }   // GroundLayer に接触していない場合はステートを空中判定に
         }
         
         /// <summary>
@@ -141,6 +181,18 @@ namespace RobotActionGame
             if (_isGrounded == false)
             {
                 _moveState = MoveState.Airborne;
+            }
+            else if (_moveDir != Vector3.zero && _isDashPressed)
+            {
+                _moveState = MoveState.Dash;
+            }
+            else if (_rb.linearVelocity.magnitude > _mechaData.WalkThreshold)
+            {
+                _moveState = MoveState.DashDecel;
+            }
+            else if (_rb.linearVelocity.magnitude > _mechaData.IdleThreshold || _moveDir != Vector3.zero)
+            {
+                _moveState = MoveState.Walk;
             }
             else
             {

@@ -10,10 +10,20 @@ namespace RobotActionGame
         [SerializeField] private float _mass = 20f;
         [Tooltip("歩行推力（kN）")]
         [SerializeField] private float _walkForce = 200f;
+        [Tooltip("ローラーダッシュ中の推力（kN）")]
+        [SerializeField] private float _dashForce = 300f;
         [Tooltip("歩行時の水平抵抗（kN/(m/s)）")]
         [SerializeField] private float _walkDrag = 40f;
+        [Tooltip("ローラーダッシュ中の水平抵抗(kN/(m/s))")]
+        [SerializeField] private float _dashDrag = 25f;
         [Tooltip("歩行時の旋回速度（deg/s）")]
-        [SerializeField] private float _walkRotateSpeed = 180f;
+        [SerializeField] private float _walkRotateSpeed = 60f;
+        [Tooltip("ローラーダッシュ中の旋回速度（deg/s）")]
+        [SerializeField] private float _dashRotateSpeed = 30f;
+        [Tooltip("歩行復帰の速度閾値（m/s） 減速中この速度以下でWalk/Idle へ遷移")]
+        [SerializeField] private float _walkThreshold = 5.5f;
+        [Tooltip("静止判定の速度上限（m/s） この速度以下でIdle へ遷移")]
+        [SerializeField] private float _idleThreshold = 0.1f;
         [Header("地面との当たり判定")]
         [Tooltip("SphereCast の足裏から下への余裕（m）")]
         [SerializeField] private float _groundCheckDistance = 0.2f;
@@ -40,5 +50,15 @@ namespace RobotActionGame
         public float GroundCheckDistance => _groundCheckDistance;
         /// <summary>SphereCast の半径（m）</summary>
         public float GroundCheckRadius => _groundCheckRadius;
+        /// <summary>ローラーダッシュ中の推力（kN）</summary>
+        public float DashForce => _dashForce;
+        /// <summary>ローラーダッシュ中の水平抵抗(kN/(m/s))</summary>
+        public float DashDrag => _dashDrag;
+        /// <summary>ローラーダッシュ中の旋回速度（deg/s）</summary>
+        public float DashRotateSpeed => _dashRotateSpeed;
+        /// <summary>歩行復帰の速度閾値（m/s） 減速中この速度以下でWalk/Idle へ遷移</summary>
+        public float WalkThreshold => _walkThreshold;
+        /// <summary>静止判定の速度上限（m/s） この速度以下でIdle へ遷移</summary>
+        public float IdleThreshold => _idleThreshold;
     }
 }
