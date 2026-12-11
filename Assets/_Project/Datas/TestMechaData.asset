@@ -21,6 +21,8 @@ MonoBehaviour:
   _dashRotateSpeed: 45
   _walkThreshold: 5.5
   _idleThreshold: 0.1
+  _backAngle: 90
+  _backSpeedScale: 0.85
   _groundCheckDistance: 0.2
   _groundCheckRadius: 1
   _groundLayer:

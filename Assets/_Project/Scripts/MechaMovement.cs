@@ -33,6 +33,8 @@ namespace RobotActionGame
         private MoveState _moveState = MoveState.Idle;
         /// <summary>接地面の法線ベクトル</summary>
         private Vector3 _groundNormal = Vector3.up;
+        /// <summary>後退しているかどうか</summary>
+        private bool _isBack;
 
         private void Awake()
         {
@@ -42,8 +44,21 @@ namespace RobotActionGame
 
         private void FixedUpdate()
         {
-            GroundCheck();  // 地面との接触判定
-            UpdateState();  // ステートを切り替える
+            GroundCheck();          // 地面との接触判定
+            UpdateState();          // ステートを切り替える
+            _rb.useGravity = false; // 初期状態では重力を無効にする
+
+            if(_moveDir != Vector3.zero && Vector3.Angle(_moveDir, -_cameraForward) < _mechaData.BackAngle)
+            {
+                Debug.Log("後退中");
+                _isBack = true;
+            }
+            else
+            {
+                Debug.Log("後退中じゃない！");
+                _isBack = false;
+            }   // 入力方向とカメラ向きの角度から後退中かを判断
+
             // 各状態に応じて行動を決定
             switch (_moveState)
             {
@@ -55,28 +70,24 @@ namespace RobotActionGame
                 // ローラーダッシュ中の場合
                 case MoveState.Dash:
                     Debug.Log("ローラーダッシュ");
-                    _rb.useGravity = false;                         // 重力を無効にする（坂でずり落ちない）
                     Move(_mechaData.DashForce, _mechaData.DashDrag);// 移動
                     DashRotate();                                   // 回転
                     break;
                 // 歩行中の場合
                 case MoveState.Walk:
                     Debug.Log("歩行");
-                    _rb.useGravity = false; // 重力を無効にする（坂でずり落ちない）
                     Move(_mechaData.WalkForce, _mechaData.WalkDrag);     // 移動
                     Rotate(_mechaData.WalkRotateSpeed);   // 回転
                     break;
                 // 滑走減速中の場合
                 case MoveState.DashDecel:
                     Debug.Log("滑走減速");
-                    _rb.useGravity = false;         // 重力を無効にする（坂でずり落ちない）
-                    Move(0f, _mechaData.WalkDrag);  // 移動
+                    Move(0f, _mechaData.DashDrag);  // 移動
                     DashRotate();              // 旋回
                     break;
                 // 待機状態の場合
                 case MoveState.Idle:
                     Debug.Log("待機");
-                    _rb.useGravity = false; // 重力を無効にする（坂でずり落ちない）
                     Move(0f, _mechaData.WalkDrag);     // 移動
                     break;
             }
@@ -99,9 +110,22 @@ namespace RobotActionGame
         private void Move(float moveForce, float drag)
         {
             // 物理的な力を適用する
-            Vector3 walkDir = Vector3.ProjectOnPlane(transform.forward, _groundNormal).normalized;  // 接地面の向きに沿った方向を作成する
-            float walkForce = _moveDir.magnitude * moveForce;                            // 力の大きさを求める
-            _rb.AddForce(walkDir * walkForce);                                                      // 現在の機体の向きに対して入力された力を加える
+            Vector3 moveDir;
+            float force;
+
+            // 進行方向と力の大きさを作成
+            if(_isBack)
+            {
+                moveDir = Vector3.ProjectOnPlane(-transform.forward, _groundNormal).normalized;
+                force = _moveDir.magnitude * moveForce * _mechaData.BackSpeedScale;             // 後退中は速度を緩める
+            }
+            else
+            {
+                moveDir = Vector3.ProjectOnPlane(transform.forward, _groundNormal).normalized;
+                force = _moveDir.magnitude * moveForce;
+            }   
+
+            _rb.AddForce(moveDir * force);                                                      // 現在の機体の向きに対して入力された力を加える
             // 抵抗を加える
             Vector3 currentVelocity = _rb.linearVelocity;   // 現在の速度を取り出す
             Vector3 dragVel = -currentVelocity;             // 現在の速度の反対を求める
@@ -119,7 +143,17 @@ namespace RobotActionGame
                 return;
             }   // 入力がない場合は何もしない
 
-            Quaternion targetRot = Quaternion.LookRotation(_moveDir);    // 向きたい方向を入力から作成する
+            Quaternion targetRot;    // 向きたい方向を入力から作成する
+
+            if(_isBack)
+            {
+                targetRot = Quaternion.LookRotation(-_moveDir);
+            }
+            else
+            {
+                targetRot = Quaternion.LookRotation(_moveDir);
+            }   // 向きたい方向を入力と後退中かどうかで決定する
+
             Quaternion deltaRot = Quaternion.RotateTowards(
                     _rb.rotation,
                     targetRot,

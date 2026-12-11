@@ -24,6 +24,10 @@ namespace RobotActionGame
         [SerializeField] private float _walkThreshold = 5.5f;
         [Tooltip("静止判定の速度上限（m/s） この速度以下でIdle へ遷移")]
         [SerializeField] private float _idleThreshold = 0.1f;
+        [Tooltip("「後退」と判定するカメラと入力の角度（deg）")]
+        [SerializeField] private float _backAngle = 60f;
+        [Tooltip("後退時の速度倍率")]
+        [SerializeField] private float _backSpeedScale = 0.85f;
         [Header("地面との当たり判定")]
         [Tooltip("SphereCast の足裏から下への余裕（m）")]
         [SerializeField] private float _groundCheckDistance = 0.2f;
@@ -60,5 +64,9 @@ namespace RobotActionGame
         public float WalkThreshold => _walkThreshold;
         /// <summary>静止判定の速度上限（m/s） この速度以下でIdle へ遷移</summary>
         public float IdleThreshold => _idleThreshold;
+        /// <summary>「後退」と判定するカメラと入力の角度（deg）</summary>
+        public float BackAngle => _backAngle;
+        /// <summary>後退時の速度倍率</summary>
+        public float BackSpeedScale => _backSpeedScale;
     }
 }
