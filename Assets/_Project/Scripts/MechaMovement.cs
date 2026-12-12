@@ -90,7 +90,7 @@ namespace RobotActionGame
                     if(!_isQuickBraking)
                     {
                         _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, _quickTurnTargetRot, _quickTurnRotateSpeed * Time.fixedDeltaTime));
-                    } // 急ブレーキでない場合（ターンピックの場合）
+                    } // 急ブレーキでない場合（ターンピックの場合）一気に回す
 
                     break;
                 // ローラーダッシュ中の場合
@@ -238,7 +238,7 @@ namespace RobotActionGame
         }
 
         /// <summary>
-        /// ターンピックの発動判定とタイマー管理を行うメソッド
+        /// ターンピックの設定とタイマー、一部物理処理をまとめたメソッド
         /// </summary>
         private void UpdateQuickTurn()
         {
@@ -257,9 +257,9 @@ namespace RobotActionGame
                 }   // 空中になったら即座に操作可能にする
                 else
                 {
-                    _quickTurnLockTime -= Time.fixedDeltaTime;
-
-                    if(_quickTurnLockTime <= 0f && !_isQuickBraking)
+                    _quickTurnLockTime -= Time.fixedDeltaTime;  // 硬直時間減算
+                    // 減算直後に硬直時間が明け（ターンピックの旋回が終了し）、急ブレーキでないなら
+                    if (_quickTurnLockTime <= 0f && !_isQuickBraking)
                     {
                         Vector3 moveDir;
                         if(_isQuickTurnBack)
@@ -274,63 +274,80 @@ namespace RobotActionGame
                         // 速度の引継ぎを行う
                         moveDir = Vector3.ProjectOnPlane(moveDir, _groundNormal).normalized;    // 坂を考慮したベクトル
                         _rb.linearVelocity = moveDir * _quickTurnCarrySpeed;                    // 引き継ぐ速度をかけて代入
-                    }   // 硬直時間が0になった直後に行う
+                    }   
 
                 }
             }   // ターンピック時の操作不能時間の更新
 
             // リクエスト判定
-            if(_isQuickTurnPressed)
+            if (!TryStartQuickTurn()) return;   // ターンピック要求で偽なら抜ける
+            // ターンピックリクエストが通った際に設定を行う
+            ApplyQuickTurn();
+
+        }   
+
+        /// <summary>
+        /// ターンピック要求時にできるかどうかを返す
+        /// </summary>
+        /// <returns></returns>
+        private bool TryStartQuickTurn()
+        {
+            // ターンピック要求がなければその段階で終了
+            if (!_isQuickTurnPressed) return false;
+
+            _isQuickTurnPressed = false;    // かならずここで初期化しておく
+
+            // 接地しており かつ クールタイムが明けていたら
+            if (_isGrounded && _quickTurnCooldown <= 0f) return true;
+
+            return false;
+        }
+
+        /// <summary>
+        /// ターンピックリクエストが通った際に設定を行うメソッド
+        /// </summary>
+        private void ApplyQuickTurn()
+        {
+            // 現在の進行方向と入力角度を調査する
+            float targetAngle;
+            Vector3 targetDir = _rb.transform.forward;
+
+            if (_isBack)
             {
-                _isQuickTurnPressed = false;    // 最初に必ず更新
-
-                if(_isGrounded && _quickTurnCooldown <= 0f)
-                {
-                    // 現在の進行方向と入力角度を調査する
-                    float targetAngle;
-                    Vector3 targetDir = _rb.transform.forward;
-
-                    if(_isBack)
-                    {
-                        targetAngle = Vector3.Angle(targetDir, -_moveDir);
-                    }
-                    else
-                    {
-                        targetAngle = Vector3.Angle(targetDir, _moveDir);
-                    }   // 後退中なら正面逆向きと比較する
-
-                    if(_moveDir != Vector3.zero && targetAngle >= _mechaData.QuickTurnMinAngle)
-                    {
-                        // 各種設定をセット
-                        _quickTurnCooldown = _mechaData.QuickTurnCooldown;                                  // クールタイムをリセット
-                        _quickTurnLockTime = _mechaData.QuickTurnLockTime;                                  // 操作不能時間をリセット
-                        _quickTurnRotateSpeed = targetAngle / _mechaData.QuickTurnLockTime;                 // 旋回速度（目標角度を旋回時間で割った値 今後改善余地あり）
-                        _quickTurnCarrySpeed = _rb.linearVelocity.magnitude * _mechaData.QuickTurnCarryRate;// 旋回後に引き継ぐ速度
-                        _isQuickTurnBack = _isBack;                                                         // 後退中かどうか
-                        
-                        if(_isBack)
-                        {
-                            _quickTurnTargetRot = Quaternion.LookRotation(-_moveDir);
-                        }
-                        else
-                        {
-                            _quickTurnTargetRot = Quaternion.LookRotation(_moveDir);
-                        }   // 目標回転は後退中かどうかで引数を変える
-
-                        _isQuickBraking = false;                                                            // 急ブレーキフラグを偽に
-                    }   // 目標角度が一定以上ならターンピック
-                    else if(_rb.linearVelocity.magnitude >= _mechaData.QuickBrakeMinSpeed)
-                    {
-                        _quickTurnCooldown = _mechaData.QuickTurnCooldown;  // クールタイムをリセット
-                        _quickTurnLockTime = _mechaData.QuickTurnLockTime;  // 操作不能時間をリセット
-                        _isQuickBraking = true;                             // 急ブレーキフラグを真に
-                    }   // 角度は一定未満だが速度が出ている場合は急ブレーキ
-                    else
-                    {
-
-                    }   // すべてを満たさない場合は不発（何もしない）
-                }   // 接地中 かつ ターンピックのクールタイムが明けていたら処理
+                targetAngle = Vector3.Angle(targetDir, -_moveDir);
             }
+            else
+            {
+                targetAngle = Vector3.Angle(targetDir, _moveDir);
+            }   // 後退中なら正面逆向きと比較する
+
+            // 目標角度が一定以上ならターンピック
+            if (_moveDir != Vector3.zero && targetAngle >= _mechaData.QuickTurnMinAngle)
+            {
+                // 各種設定をセット
+                _quickTurnCooldown = _mechaData.QuickTurnCooldown;                                  // クールタイムをリセット
+                _quickTurnLockTime = _mechaData.QuickTurnLockTime;                                  // 操作不能時間をリセット
+                _quickTurnRotateSpeed = targetAngle / _mechaData.QuickTurnLockTime;                 // 旋回速度（目標角度を旋回時間で割った値 今後改善余地あり）
+                _quickTurnCarrySpeed = _rb.linearVelocity.magnitude * _mechaData.QuickTurnCarryRate;// 旋回後に引き継ぐ速度
+                _isQuickTurnBack = _isBack;                                                         // 後退中かどうか
+
+                if (_isBack)
+                {
+                    _quickTurnTargetRot = Quaternion.LookRotation(-_moveDir);
+                }
+                else
+                {
+                    _quickTurnTargetRot = Quaternion.LookRotation(_moveDir);
+                }   // 目標回転は後退中かどうかで引数を変える
+
+                _isQuickBraking = false;                                                            // 急ブレーキフラグを偽に
+            }
+            else if (_rb.linearVelocity.magnitude >= _mechaData.QuickBrakeMinSpeed)
+            {
+                _quickTurnCooldown = _mechaData.QuickTurnCooldown;  // クールタイムをリセット
+                _quickTurnLockTime = _mechaData.QuickTurnLockTime;  // 操作不能時間をリセット
+                _isQuickBraking = true;                             // 急ブレーキフラグを真に
+            }   // 角度は一定未満だが速度が出ている場合は急ブレーキ
         }
 
         /// <summary>
