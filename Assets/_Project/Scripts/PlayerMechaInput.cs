@@ -52,8 +52,13 @@ namespace RobotActionGame
             // ワールド座標系で進みたい方向と大きさにする
             Vector3 moveDir = cameraForward * horizontalInput.y + cameraRight * horizontalInput.x;  // ワールド座標系での進みたい方向を出す
             moveDir = Vector3.ClampMagnitude(moveDir, 1.0f);                                        // 長さが1を超えるときだけ1にする（パッドの少し倒した時用）
-            // 変換した方向を受け渡す
-            _mechaMovement.SetInputInfo(moveDir, cameraForward, isDashPressed);
+            // 入力情報を受け渡す
+            if (_inputActions.Mecha.QuickTurn.WasPressedThisFrame())
+            {
+                _mechaMovement.RequestQuickTurn();
+            }   // ターンピックが押下された瞬間のみ呼び出す
+            
+            _mechaMovement.SetInputInfo(moveDir, cameraForward, isDashPressed); // 変換した方向を受け渡す
         }
     }
 }

@@ -29,12 +29,29 @@ namespace RobotActionGame
         private bool _isGrounded = false;
         /// <summary>ダッシュ押下状態</summary>
         private bool _isDashPressed;
+        /// <summary>ターンピック押下情報</summary>
+        private bool _isQuickTurnPressed = false;
         /// <summary>現在のステート</summary>
         private MoveState _moveState = MoveState.Idle;
         /// <summary>接地面の法線ベクトル</summary>
         private Vector3 _groundNormal = Vector3.up;
         /// <summary>後退しているかどうか</summary>
         private bool _isBack;
+        // ターンピックに必要な変数
+        /// <summary>ターンピックのクールタイムを格納</summary>
+        private float _quickTurnCooldown;
+        /// <summary>ターンピック時の硬直時間</summary>
+        private float _quickTurnLockTime;
+        /// <summary>急ブレーキなら true、急旋回なら false</summary>
+        private bool _isQuickBraking = false;
+        /// <summary>急旋回時の目標回転</summary>
+        private Quaternion _quickTurnTargetRot;
+        /// <summary>計算したrotSpeed</summary>
+        private float _quickTurnRotateSpeed;
+        /// <summary>計算したcarrySpeed</summary>
+        private float _quickTurnCarrySpeed;
+        /// <summary>バック切り返しなら true（終了時の進行方向に使う）</summary>
+        private bool _isQuickTurnBack = false;
 
         private void Awake()
         {
@@ -45,49 +62,54 @@ namespace RobotActionGame
         private void FixedUpdate()
         {
             GroundCheck();          // 地面との接触判定
-            UpdateState();          // ステートを切り替える
-            _rb.useGravity = false; // 初期状態では重力を無効にする
 
-            if(_moveDir != Vector3.zero && Vector3.Angle(_moveDir, -_cameraForward) < _mechaData.BackAngle)
+            if (_moveDir != Vector3.zero && Vector3.Angle(_moveDir, -_cameraForward) < _mechaData.BackAngle)
             {
-                Debug.Log("後退中");
                 _isBack = true;
             }
             else
             {
-                Debug.Log("後退中じゃない！");
                 _isBack = false;
             }   // 入力方向とカメラ向きの角度から後退中かを判断
+
+            UpdateQuickTurn();      // ターンピックのタイマー更新と発動判定
+            UpdateState();          // ステートを切り替える
+            _rb.useGravity = false; // 初期状態では重力を無効にする
 
             // 各状態に応じて行動を決定
             switch (_moveState)
             {
                 // 空中にいる場合
                 case MoveState.Airborne:
-                    Debug.Log("空中");
                     _rb.useGravity = true;  // 重力を加える（下に落ちる）
+                    break;
+                // ターンピックの場合
+                case MoveState.QuickTurn:
+                    Move(0f, _mechaData.QuickBrakeDrag);    // 共通で杭を打って踏ん張る
+
+                    if(!_isQuickBraking)
+                    {
+                        _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, _quickTurnTargetRot, _quickTurnRotateSpeed * Time.fixedDeltaTime));
+                    } // 急ブレーキでない場合（ターンピックの場合）
+
                     break;
                 // ローラーダッシュ中の場合
                 case MoveState.Dash:
-                    Debug.Log("ローラーダッシュ");
                     Move(_mechaData.DashForce, _mechaData.DashDrag);// 移動
                     DashRotate();                                   // 回転
                     break;
                 // 歩行中の場合
                 case MoveState.Walk:
-                    Debug.Log("歩行");
                     Move(_mechaData.WalkForce, _mechaData.WalkDrag);     // 移動
                     Rotate(_mechaData.WalkRotateSpeed);   // 回転
                     break;
                 // 滑走減速中の場合
                 case MoveState.DashDecel:
-                    Debug.Log("滑走減速");
                     Move(0f, _mechaData.DashDrag);  // 移動
                     DashRotate();              // 旋回
                     break;
                 // 待機状態の場合
                 case MoveState.Idle:
-                    Debug.Log("待機");
                     Move(0f, _mechaData.WalkDrag);     // 移動
                     break;
             }
@@ -95,13 +117,21 @@ namespace RobotActionGame
         }
 
         /// <summary>
-        /// 入力情報を受け取るためのメソッド
+        /// ターンピック以外の入力情報を受け取るためのメソッド
         /// </summary>
         public void SetInputInfo(Vector3 moveDir, Vector3 cameraForward, bool isDashed)
         {
             _moveDir = moveDir;
             _cameraForward = cameraForward;
             _isDashPressed = isDashed;
+        }
+
+        /// <summary>
+        /// ターンピックの押下情報を受け取る
+        /// </summary>
+        public void RequestQuickTurn()
+        {
+            _isQuickTurnPressed = true;
         }
 
         /// <summary>
@@ -206,7 +236,103 @@ namespace RobotActionGame
                 }   // 接触しており、かつ、急斜面でないなら接地している
             }       
         }
-        
+
+        /// <summary>
+        /// ターンピックの発動判定とタイマー管理を行うメソッド
+        /// </summary>
+        private void UpdateQuickTurn()
+        {
+            // クールタイム減算処理
+            if(_quickTurnCooldown > 0)
+            {
+                _quickTurnCooldown -= Time.fixedDeltaTime;
+            }   // クールタイム中なら減算処理
+
+            // 硬直中の処理
+            if(_quickTurnLockTime > 0)
+            {
+                if(_isGrounded == false)
+                {
+                    _quickTurnLockTime = 0;
+                }   // 空中になったら即座に操作可能にする
+                else
+                {
+                    _quickTurnLockTime -= Time.fixedDeltaTime;
+
+                    if(_quickTurnLockTime <= 0f && !_isQuickBraking)
+                    {
+                        Vector3 moveDir;
+                        if(_isQuickTurnBack)
+                        {
+                            moveDir = -transform.forward;
+                        }
+                        else
+                        {
+                            moveDir = transform.forward;
+                        }   // 進行方向を決定
+
+                        // 速度の引継ぎを行う
+                        moveDir = Vector3.ProjectOnPlane(moveDir, _groundNormal).normalized;    // 坂を考慮したベクトル
+                        _rb.linearVelocity = moveDir * _quickTurnCarrySpeed;                    // 引き継ぐ速度をかけて代入
+                    }   // 硬直時間が0になった直後に行う
+
+                }
+            }   // ターンピック時の操作不能時間の更新
+
+            // リクエスト判定
+            if(_isQuickTurnPressed)
+            {
+                _isQuickTurnPressed = false;    // 最初に必ず更新
+
+                if(_isGrounded && _quickTurnCooldown <= 0f)
+                {
+                    // 現在の進行方向と入力角度を調査する
+                    float targetAngle;
+                    Vector3 targetDir = _rb.transform.forward;
+
+                    if(_isBack)
+                    {
+                        targetAngle = Vector3.Angle(targetDir, -_moveDir);
+                    }
+                    else
+                    {
+                        targetAngle = Vector3.Angle(targetDir, _moveDir);
+                    }   // 後退中なら正面逆向きと比較する
+
+                    if(_moveDir != Vector3.zero && targetAngle >= _mechaData.QuickTurnMinAngle)
+                    {
+                        // 各種設定をセット
+                        _quickTurnCooldown = _mechaData.QuickTurnCooldown;                                  // クールタイムをリセット
+                        _quickTurnLockTime = _mechaData.QuickTurnLockTime;                                  // 操作不能時間をリセット
+                        _quickTurnRotateSpeed = targetAngle / _mechaData.QuickTurnLockTime;                 // 旋回速度（目標角度を旋回時間で割った値 今後改善余地あり）
+                        _quickTurnCarrySpeed = _rb.linearVelocity.magnitude * _mechaData.QuickTurnCarryRate;// 旋回後に引き継ぐ速度
+                        _isQuickTurnBack = _isBack;                                                         // 後退中かどうか
+                        
+                        if(_isBack)
+                        {
+                            _quickTurnTargetRot = Quaternion.LookRotation(-_moveDir);
+                        }
+                        else
+                        {
+                            _quickTurnTargetRot = Quaternion.LookRotation(_moveDir);
+                        }   // 目標回転は後退中かどうかで引数を変える
+
+                        _isQuickBraking = false;                                                            // 急ブレーキフラグを偽に
+                    }   // 目標角度が一定以上ならターンピック
+                    else if(_rb.linearVelocity.magnitude >= _mechaData.QuickBrakeMinSpeed)
+                    {
+                        _quickTurnCooldown = _mechaData.QuickTurnCooldown;  // クールタイムをリセット
+                        _quickTurnLockTime = _mechaData.QuickTurnLockTime;  // 操作不能時間をリセット
+                        _isQuickBraking = true;                             // 急ブレーキフラグを真に
+                    }   // 角度は一定未満だが速度が出ている場合は急ブレーキ
+                    else
+                    {
+
+                    }   // すべてを満たさない場合は不発（何もしない）
+                }   // 接地中 かつ ターンピックのクールタイムが明けていたら処理
+            }
+        }
+
         /// <summary>
         /// ステートを切り替えるための専用のUpdate
         /// </summary>
@@ -216,6 +342,10 @@ namespace RobotActionGame
             {
                 _moveState = MoveState.Airborne;
             }
+            else if (_quickTurnLockTime > 0f)
+            {
+                _moveState = MoveState.QuickTurn;
+            }   // 操作不能時間が0より大きければ、ターンピック中と判断できる
             else if (_moveDir != Vector3.zero && _isDashPressed)
             {
                 _moveState = MoveState.Dash;

@@ -28,6 +28,19 @@ namespace RobotActionGame
         [SerializeField] private float _backAngle = 60f;
         [Tooltip("後退時の速度倍率")]
         [SerializeField] private float _backSpeedScale = 0.85f;
+        [Header("ターンピック")]
+        [Tooltip("ターンピッククールタイム")]
+        [SerializeField] private float _quickTurnCooldown = 2.0f;
+        [Tooltip("硬直時間")]
+        [SerializeField] private float _quickTurnLockTime = 0.35f;
+        [Tooltip("急旋回の最小角度（deg）")]
+        [SerializeField] private float _quickTurnMinAngle = 15f;
+        [Tooltip("急ブレーキの最低速度（m/s）")]
+        [SerializeField] private float _quickBrakeMinSpeed = 3.0f;
+        [Tooltip("急旋回時の速度引継ぎ率（0～1）")]
+        [SerializeField, Range(0f, 1f)] private float _quickTurnCarryRate = 0.4f;
+        [Tooltip("急ブレーキの抵抗（kN/(m/s)）")]
+        [SerializeField] private float _quickBrakeDrag = 140f;
         [Header("地面との当たり判定")]
         [Tooltip("SphereCast の足裏から下への余裕（m）")]
         [SerializeField] private float _groundCheckDistance = 0.2f;
@@ -68,5 +81,17 @@ namespace RobotActionGame
         public float BackAngle => _backAngle;
         /// <summary>後退時の速度倍率</summary>
         public float BackSpeedScale => _backSpeedScale;
+        /// <summary>ターンピッククールタイム</summary>
+        public float QuickTurnCooldown => _quickTurnCooldown;
+        /// <summary>硬直時間</summary>
+        public float QuickTurnLockTime => _quickTurnLockTime;
+        /// <summary>急旋回の最小角度（deg）</summary>
+        public float QuickTurnMinAngle => _quickTurnMinAngle;
+        /// <summary>急ブレーキの最低速度（m/s）</summary>
+        public float QuickBrakeMinSpeed => _quickBrakeMinSpeed;
+        /// <summary>急旋回時の速度引継ぎ率（0～1）</summary>
+        public float QuickTurnCarryRate => _quickTurnCarryRate;
+        /// <summary>急ブレーキの抵抗（kN/(m/s)）</summary>
+        public float QuickBrakeDrag => _quickBrakeDrag;
     }
 }
