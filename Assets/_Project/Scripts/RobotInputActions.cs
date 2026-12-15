@@ -123,6 +123,26 @@ namespace RobotActionGame
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""CameraRotate"",
+                    ""type"": ""Value"",
+                    ""id"": ""d76a1d49-e449-4a1a-af04-117bc6da71e2"",
+                    ""expectedControlType"": ""Vector2"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": true,
+                    ""priority"": 0
+                },
+                {
+                    ""name"": ""LockOn"",
+                    ""type"": ""Button"",
+                    ""id"": ""7c361de1-6b2d-49ad-8d4b-da3d9758ac4b"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -235,6 +255,50 @@ namespace RobotActionGame
                     ""action"": ""QuickTurn"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""1abb3241-831a-4123-8597-0f72f54530e3"",
+                    ""path"": ""<Mouse>/delta"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""CameraRotate"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""45025556-fadb-4ffe-a621-a56770740d40"",
+                    ""path"": ""<Gamepad>/rightStick"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""CameraRotate"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""fc6236a4-f783-4852-bc02-43cc819bfd0f"",
+                    ""path"": ""<Mouse>/rightButton"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""LockOn"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""750ff071-19b8-423e-ae7f-bc7bfb05fe7a"",
+                    ""path"": ""<Gamepad>/leftTrigger"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""LockOn"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         }
@@ -246,6 +310,8 @@ namespace RobotActionGame
             m_Mecha_Move = m_Mecha.FindAction("Move", throwIfNotFound: true);
             m_Mecha_Dash = m_Mecha.FindAction("Dash", throwIfNotFound: true);
             m_Mecha_QuickTurn = m_Mecha.FindAction("QuickTurn", throwIfNotFound: true);
+            m_Mecha_CameraRotate = m_Mecha.FindAction("CameraRotate", throwIfNotFound: true);
+            m_Mecha_LockOn = m_Mecha.FindAction("LockOn", throwIfNotFound: true);
         }
 
         ~@RobotInputActions()
@@ -329,6 +395,8 @@ namespace RobotActionGame
         private readonly InputAction m_Mecha_Move;
         private readonly InputAction m_Mecha_Dash;
         private readonly InputAction m_Mecha_QuickTurn;
+        private readonly InputAction m_Mecha_CameraRotate;
+        private readonly InputAction m_Mecha_LockOn;
         /// <summary>
         /// Provides access to input actions defined in input action map "Mecha".
         /// </summary>
@@ -352,6 +420,14 @@ namespace RobotActionGame
             /// Provides access to the underlying input action "Mecha/QuickTurn".
             /// </summary>
             public InputAction @QuickTurn => m_Wrapper.m_Mecha_QuickTurn;
+            /// <summary>
+            /// Provides access to the underlying input action "Mecha/CameraRotate".
+            /// </summary>
+            public InputAction @CameraRotate => m_Wrapper.m_Mecha_CameraRotate;
+            /// <summary>
+            /// Provides access to the underlying input action "Mecha/LockOn".
+            /// </summary>
+            public InputAction @LockOn => m_Wrapper.m_Mecha_LockOn;
             /// <summary>
             /// Provides access to the underlying input action map instance.
             /// </summary>
@@ -387,6 +463,12 @@ namespace RobotActionGame
                 @QuickTurn.started += instance.OnQuickTurn;
                 @QuickTurn.performed += instance.OnQuickTurn;
                 @QuickTurn.canceled += instance.OnQuickTurn;
+                @CameraRotate.started += instance.OnCameraRotate;
+                @CameraRotate.performed += instance.OnCameraRotate;
+                @CameraRotate.canceled += instance.OnCameraRotate;
+                @LockOn.started += instance.OnLockOn;
+                @LockOn.performed += instance.OnLockOn;
+                @LockOn.canceled += instance.OnLockOn;
             }
 
             /// <summary>
@@ -407,6 +489,12 @@ namespace RobotActionGame
                 @QuickTurn.started -= instance.OnQuickTurn;
                 @QuickTurn.performed -= instance.OnQuickTurn;
                 @QuickTurn.canceled -= instance.OnQuickTurn;
+                @CameraRotate.started -= instance.OnCameraRotate;
+                @CameraRotate.performed -= instance.OnCameraRotate;
+                @CameraRotate.canceled -= instance.OnCameraRotate;
+                @LockOn.started -= instance.OnLockOn;
+                @LockOn.performed -= instance.OnLockOn;
+                @LockOn.canceled -= instance.OnLockOn;
             }
 
             /// <summary>
@@ -468,6 +556,20 @@ namespace RobotActionGame
             /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
             /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
             void OnQuickTurn(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "CameraRotate" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnCameraRotate(InputAction.CallbackContext context);
+            /// <summary>
+            /// Method invoked when associated input action "LockOn" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+            /// </summary>
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+            /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+            void OnLockOn(InputAction.CallbackContext context);
         }
     }
 }
