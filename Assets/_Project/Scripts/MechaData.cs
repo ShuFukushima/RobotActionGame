@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace RobotActionGame
@@ -50,6 +51,11 @@ namespace RobotActionGame
         [SerializeField] private LayerMask _groundLayer;
         [Tooltip("最大登坂角度（deg）")]
         [SerializeField] private float _maxClimbAngle = 35f;
+        [Header("上半身の旋回設定")]
+        [Tooltip("上半身旋回設定（deg/s）")]
+        [SerializeField] private float _waistRotateSpeed = 30f;
+        [Tooltip("上半身最大旋回角度（deg）")]
+        [SerializeField] private float _maxWaistAngle = 90f;
         // プロパティ
         /// <summary>質量（t）</summary>
         public float Mass => _mass;
@@ -93,5 +99,9 @@ namespace RobotActionGame
         public float QuickTurnCarryRate => _quickTurnCarryRate;
         /// <summary>急ブレーキの抵抗（kN/(m/s)）</summary>
         public float QuickBrakeDrag => _quickBrakeDrag;
+        /// <summary>上半身旋回設定（deg/s）</summary>
+        public float WaistRotateSpeed => _waistRotateSpeed;
+        /// <summary>上半身旋回設定（deg/s）</summary>
+        public float MaxWaistAngle => _maxWaistAngle;
     }
 }
