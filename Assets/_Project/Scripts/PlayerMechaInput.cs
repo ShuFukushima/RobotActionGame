@@ -12,6 +12,10 @@ namespace RobotActionGame
         [SerializeField] private Transform _camera;
         [Tooltip("入力から実際にPAを移動させるクラス")]
         [SerializeField] private MechaMovement _mechaMovement;
+        [Tooltip("プレイヤーのカメラ")]
+        [SerializeField] private MechaCamera _mechaCamera;
+        [Tooltip("上半身を回すために Ray が当たった先を受け渡す")]
+        [SerializeField] private MechaAim _mechaAim;
 
         /// <summary>プレイヤーの入力</summary>
         private RobotInputActions _inputActions;
@@ -59,6 +63,17 @@ namespace RobotActionGame
             }   // ターンピックが押下された瞬間のみ呼び出す
             
             _mechaMovement.SetInputInfo(moveDir, cameraForward, isDashPressed); // 変換した方向を受け渡す
+            // 視点入力があるかどうかを判定する
+            Vector2 aimMove = _inputActions.Mecha.CameraRotate.ReadValue<Vector2>();   // カメラの動きを受け取る
+            bool isAimMoving = false;
+
+            if(aimMove.magnitude > 0.01f)
+            {
+                isAimMoving = true;
+            }   // 少しでも動いていれば真を返す
+            // 視点と移動、ロックオン、視点移動情報を受け渡す
+            _mechaAim.SetAimPoint(_mechaCamera.AimPoint, _mechaMovement.IsMoving(), false, isAimMoving);
+
         }
     }
 }

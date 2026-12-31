@@ -35,3 +35,5 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 8
   _maxClimbAngle: 35
+  _waistRotateSpeed: 90
+  _maxWaistAngle: 90

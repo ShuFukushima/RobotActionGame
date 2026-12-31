@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace RobotActionGame
@@ -52,10 +51,14 @@ namespace RobotActionGame
         [Tooltip("最大登坂角度（deg）")]
         [SerializeField] private float _maxClimbAngle = 35f;
         [Header("上半身の旋回設定")]
-        [Tooltip("上半身旋回設定（deg/s）")]
+        [Tooltip("上半身旋回設定（deg/s）、自動旋回時も適用")]
         [SerializeField] private float _waistRotateSpeed = 30f;
         [Tooltip("上半身最大旋回角度（deg）")]
         [SerializeField] private float _maxWaistAngle = 90f;
+        [Tooltip("上半身の自動戻りをしているかどうか")]
+        [SerializeField] private bool _isWaistMoving = false;
+        [Tooltip("自動戻りが発動するまでの待機時間")]
+        [SerializeField] private float _waistMoveTime = 0.5f;
         // プロパティ
         /// <summary>質量（t）</summary>
         public float Mass => _mass;
@@ -103,5 +106,9 @@ namespace RobotActionGame
         public float WaistRotateSpeed => _waistRotateSpeed;
         /// <summary>上半身旋回設定（deg/s）</summary>
         public float MaxWaistAngle => _maxWaistAngle;
+        /// <summary>上半身の自動戻りをしているかどうか</summary>
+        public bool IsWaistMoving => _isWaistMoving;
+        /// <summary>自動戻りが発動するまでの待機時間</summary>
+        public float WaistMoveTime => _waistMoveTime;
     }
 }

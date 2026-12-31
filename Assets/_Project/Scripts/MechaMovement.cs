@@ -135,6 +135,22 @@ namespace RobotActionGame
         }
 
         /// <summary>
+        /// 現在動いているかどうかを返すメソッド
+        /// </summary>
+        /// <returns></returns>
+        public bool IsMoving()
+        {
+            if (_moveState == MoveState.Airborne || _moveState == MoveState.Idle)
+            {
+                return false;
+            }   // 停止中または空中の場合は停止中
+            else
+            {
+                return true;
+            }   // それ以外の場合は移動中
+        }
+
+        /// <summary>
         /// 移動をまとめたメソッド
         /// </summary>
         private void Move(float moveForce, float drag)
