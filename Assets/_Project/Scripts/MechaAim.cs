@@ -8,10 +8,11 @@ namespace RobotActionGame
     public class MechaAim : MonoBehaviour
     {
         [SerializeField] private MechaData _mechaData;
+        [Tooltip("上半身を回転させる腰パーツ")]
+        [SerializeField] private GameObject _waist;
         /// <summary>上半身の目標となる地点</summary>
         private Vector3 _aimPoint;
-        /// <summary>回転させる腰パーツ</summary>
-        private GameObject _waist;
+        /// <summary>シーン開始時の腰の回転を保存</summary>
         private Quaternion _localRot;
         private float _currentWaistYaw;
 
@@ -39,17 +40,15 @@ namespace RobotActionGame
             {
                 return;
             }   // 入力がない場合は何もしない
-
-
-
+            
+            // 上半身の向きとカメラの向きがどれくらいずれているのかを求める
             Vector3 targetPoint = _aimPoint - _waist.transform.position;
             targetPoint.y = 0f;
-            //Quaternion targetRot = Quaternion.LookRotation(targetPoint);  // 向きたい方向を入力から作成する
-            // 初期位置からどれくらいずれているかを求める
-            float rotDiff = Vector3.SignedAngle(Camera.main.transform.forward, targetPoint, Vector3.up);    // ずれを求める
-            Mathf.Clamp(rotDiff, -_mechaData.MaxWaistAngle, _mechaData.MaxWaistAngle);                      // 回転を制限
-            Mathf.MoveTowards(_currentWaistYaw, rotDiff, _mechaData.WaistRotateSpeed * Time.deltaTime);
-
+            // 目標地点まで腰を回転させる
+            float rotDiff = Vector3.SignedAngle(transform.forward, targetPoint, Vector3.up);                                // ずれを求める
+            rotDiff = Mathf.Clamp(rotDiff, -_mechaData.MaxWaistAngle, _mechaData.MaxWaistAngle);                            // 回転を制限
+            _currentWaistYaw = Mathf.MoveTowards(_currentWaistYaw, rotDiff, _mechaData.WaistRotateSpeed * Time.deltaTime);  // 回転速度に合わせて回転させる
+            _waist.transform.localRotation = _localRot * Quaternion.AngleAxis(_currentWaistYaw, Vector3.forward);           // 腰を回転させる
         }
     }
 }
